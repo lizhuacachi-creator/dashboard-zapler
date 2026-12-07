@@ -2960,6 +2960,23 @@
     try {
       if (typeof XLSX === 'undefined') throw new Error('sin XLSX');
       const ws = XLSX.utils.json_to_sheet(data);
+      // Columnas calculadas con formula en vez de valor fijo (pedido de Eli, 07-dic-2026:
+      // "el excel que me descarga puede estar formulado?"), para que recalculen solas si
+      // alguien edita el costo o el precio en el Excel. Letras fijas por el orden de "data":
+      // A SAP, B N° de Parte, C Descripción, D Marca, E Modelo, F Almacén, G Gestor,
+      // H Clasificación, I Antigüedad, J Stock congelado, K Costo Unitario, L Costo Total,
+      // M Margen Comercial %, N Precio Venta Final, O Cantidad vendida, P Valorizado vendido,
+      // Q Precio Venta Real, R Diferencia, S Margen Real %, T Stock restante, U Valorizado
+      // restante, V % avance.
+      data.forEach((d,i)=>{
+        const row = i+2;
+        ws['L'+row] = {t:'n', f:`K${row}*J${row}`, v: d['Costo Total USD']};
+        ws['U'+row] = {t:'n', f:`N${row}*T${row}`, v: d['Valorizado restante (estimado) USD']};
+        ws['V'+row] = {t:'n', f:`IFERROR(O${row}/J${row},0)`, v: d['% avance']};
+        if (d['Diferencia vs Precio Venta Final USD'] != null){
+          ws['R'+row] = {t:'n', f:`Q${row}-N${row}`, v: d['Diferencia vs Precio Venta Final USD']};
+        }
+      });
       ws['!cols'] = [8,14,40,16,30,22,16,12,14,12,14,16,16,18,16,18,12,14,16,10,14,40].map(w=>({wch:w}));
       const wb = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(wb, ws, 'Campana Liquidacion');
@@ -3268,6 +3285,23 @@
     try {
       if (typeof XLSX === 'undefined') throw new Error('sin XLSX');
       const ws = XLSX.utils.json_to_sheet(data);
+      // Columnas calculadas con formula en vez de valor fijo (pedido de Eli, 07-dic-2026:
+      // "el excel que me descarga puede estar formulado?"), para que recalculen solas si
+      // alguien edita el costo o el precio en el Excel. Letras fijas por el orden de "data":
+      // A SAP, B N° de Parte, C Descripción, D Marca, E Modelo, F Portafolio, G Almacén,
+      // H Antigüedad, I Stock congelado, J Costo Unitario, K Valorizado congelado, L MC,
+      // M Precio Venta, N Dscto, O Precio Venta Final, P Valorizado a precio de campaña,
+      // Q Cantidad vendida, R Valorizado vendido, S Precio Venta Real, T Diferencia,
+      // U Margen Real %, V Stock restante, W % avance.
+      data.forEach((d,i)=>{
+        const row = i+2;
+        ws['K'+row] = {t:'n', f:`J${row}*I${row}`, v: d['Valorizado congelado (costo) USD']};
+        ws['P'+row] = {t:'n', f:`O${row}*I${row}`, v: d['Valorizado a precio de campaña USD']};
+        ws['W'+row] = {t:'n', f:`IFERROR(Q${row}/I${row},0)`, v: d['% avance (vs precio campaña)']};
+        if (d['Diferencia vs Precio Venta Final'] != null){
+          ws['T'+row] = {t:'n', f:`S${row}-O${row}`, v: d['Diferencia vs Precio Venta Final']};
+        }
+      });
       ws['!cols'] = [8,14,40,16,26,16,10,12,10,16,8,12,8,14,18,14,16,14,14,18,12,14,14,40,40].map(w=>({wch:w}));
       const wb = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(wb, ws, 'Primera Campana');
