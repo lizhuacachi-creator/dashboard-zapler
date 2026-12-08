@@ -756,8 +756,7 @@
             <input class="search" id="primera-search-box" placeholder="Buscar SAP, número de parte, descripción o vendedor…">
             <div class="seg" id="primera-seg-estado">
               <button data-v="all" class="active">Todas</button>
-              <button data-v="Vendido total">Vendido total</button>
-              <button data-v="Parcial">Parcial</button>
+              <button data-v="Vendido">Vendido</button>
               <button data-v="Pendiente">Pendiente</button>
             </div>
             <button class="exportbtn" id="primera-export-btn" type="button">⬇ Exportar a Excel</button>
@@ -765,7 +764,7 @@
             <div class="count-note" id="primera-table-count" style="padding:0;"></div>
           </div>
           <div class="tablewrap">
-            <table class="action" id="primera-table" style="min-width:1920px;">
+            <table class="action" id="primera-table" style="min-width:2040px;">
               <thead><tr>
                 <th data-sort="sap">SAP<span class="arw">↕</span></th>
                 <th data-sort="numparte">N° de Parte<span class="arw">↕</span></th>
@@ -788,6 +787,7 @@
                 <th data-sort="diferenciaPrecioVenta" style="text-align:right;">Dif. vs. Precio Final<span class="arw">↕</span></th>
                 <th data-sort="margenReal" style="text-align:right;">Margen Real<span class="arw">↕</span></th>
                 <th data-sort="stockRestante" style="text-align:right;">Restante (und.)<span class="arw">↕</span></th>
+                <th data-sort="valorizadoRestante" style="text-align:right;">Restante (USD)<span class="arw">↕</span></th>
                 <th data-sort="pctAvance" style="text-align:right;">% avance<span class="arw">↕</span></th>
                 <th data-sort="estado">Estado<span class="arw">↕</span></th>
                 <th>Vendedor(es)</th>
@@ -842,8 +842,7 @@
             <input class="search" id="campana-search-box" placeholder="Buscar SAP, número de parte, descripción o vendedor…">
             <div class="seg" id="campana-seg-estado">
               <button data-v="all" class="active">Todas</button>
-              <button data-v="Vendido total">Vendido total</button>
-              <button data-v="Parcial">Parcial</button>
+              <button data-v="Vendido">Vendido</button>
               <button data-v="Pendiente">Pendiente</button>
             </div>
             <button class="exportbtn" id="campana-export-btn" type="button">⬇ Exportar a Excel</button>
@@ -871,6 +870,7 @@
                 <th data-sort="diferenciaPrecioVenta" style="text-align:right;">Dif. vs. Precio Final<span class="arw">↕</span></th>
                 <th data-sort="margenReal" style="text-align:right;">Margen Real<span class="arw">↕</span></th>
                 <th data-sort="stockRestante" style="text-align:right;">Restante (und.)<span class="arw">↕</span></th>
+                <th data-sort="valorizadoRestante" style="text-align:right;">Restante (USD)<span class="arw">↕</span></th>
                 <th data-sort="pctAvance" style="text-align:right;">% avance<span class="arw">↕</span></th>
                 <th data-sort="estado">Estado<span class="arw">↕</span></th>
                 <th>Vendedor(es)</th>
@@ -2894,7 +2894,11 @@
       th.querySelector('.arw').textContent = th.dataset.sort===campanaState.sortCol ? (campanaState.sortDir==='asc'?'▲':'▼') : '↕';
     });
     let rows = CAMPANA.detalle.slice();
-    if (campanaState.estado !== 'all') rows = rows.filter(r=>r.estado===campanaState.estado);
+    // Filtro por inclusion, no por estado exacto de la linea -- mismo criterio que Primera
+    // Campaña (pedido de Eli, 07-dic-2026). Una linea Parcial aparece en AMBOS filtros.
+    if (campanaState.estado === 'Pendiente') rows = rows.filter(r=>r.estado!=='Vendido total');
+    else if (campanaState.estado === 'Vendido') rows = rows.filter(r=>r.estado!=='Pendiente');
+    else if (campanaState.estado !== 'all') rows = rows.filter(r=>r.estado===campanaState.estado);
     if (campanaState.search){
       const s = campanaState.search;
       rows = rows.filter(r => String(r.sap).toLowerCase().includes(s) ||
@@ -2912,7 +2916,7 @@
     CAMPANA_LAST_ROWS = rows;
     const shown = rows.slice(0,300);
     document.getElementById('campana-table-count').textContent =
-      `Mostrando ${shown.length.toLocaleString('en-US')} de ${rows.length.toLocaleString('en-US')} · Vendido: ${fmtUSD(rows.reduce((s,r)=>s+r.valorizadoVendido,0))} de ${fmtUSD(rows.reduce((s,r)=>s+r.valorizadoCongelado,0))}`;
+      `Mostrando ${shown.length.toLocaleString('en-US')} de ${rows.length.toLocaleString('en-US')} · Vendido: ${fmtUSD(rows.reduce((s,r)=>s+r.valorizadoVendido,0))} de ${fmtUSD(rows.reduce((s,r)=>s+r.valorizadoCongelado,0))} · Falta por vender: ${fmtUSD(rows.reduce((s,r)=>s+(r.valorizadoRestante||0),0))}`;
     document.getElementById('campana-tbody').innerHTML = shown.map(r=>`
       <tr>
         <td>${r.sap}</td>
@@ -2933,6 +2937,7 @@
         <td class="num" style="text-align:right; ${r.diferenciaPrecioVenta>0?'color:var(--green);':(r.diferenciaPrecioVenta<0?'color:var(--red);':'')}">${r.diferenciaPrecioVenta!=null ? (r.diferenciaPrecioVenta>=0?'+':'')+fmtUSD2(r.diferenciaPrecioVenta) : '—'}</td>
         <td class="num" style="text-align:right;">${r.margenReal!=null ? r.margenReal.toFixed(1)+'%' : '—'}</td>
         <td class="num" style="text-align:right;">${fmtN(r.stockRestante)}</td>
+        <td class="num" style="text-align:right;">${fmtUSD(r.valorizadoRestante)}</td>
         <td class="num" style="text-align:right; font-weight:700;">${r.pctAvance}%</td>
         <td>${estadoBadge(r.estado)}</td>
         <td style="font-size:11px; color:var(--text-2);">${r.vendedores || '—'}</td>
@@ -3025,6 +3030,14 @@
   try {
     const raw = document.getElementById('primera-data').textContent.trim();
     if (raw && raw.charAt(0)==='{' && raw!=='{}') PRIMERA = JSON.parse(raw);
+    // Valor restante por vender de cada linea, en USD (pedido de Eli, 07-dic-2026: "esta
+    // lista le puedo pasar a un vendedor externo y decirle, esto es lo que tienes para
+    // vender" -- para una linea Parcial, el numero util no es el valor de TODA la linea
+    // sino solo lo que todavia no se ha vendido). Campaña ya trae este campo calculado
+    // (valorizadoRestante); Primera no, se calcula aqui una sola vez al cargar.
+    if (PRIMERA && Array.isArray(PRIMERA.detalle)){
+      PRIMERA.detalle.forEach(r=>{ r.valorizadoRestante = (r.valorizadoPrecioCampana||0) - (r.valorizadoVendido||0); });
+    }
   } catch(e){ PRIMERA = null; }
 
   // Evolucion mensual del avance de la Primera Campana (pedido de Eli, 06-oct-2026:
@@ -3215,7 +3228,16 @@
       th.querySelector('.arw').textContent = th.dataset.sort===primeraState.sortCol ? (primeraState.sortDir==='asc'?'▲':'▼') : '↕';
     });
     let rows = PRIMERA.detalle.slice();
-    if (primeraState.estado !== 'all') rows = rows.filter(r=>r.estado===primeraState.estado);
+    // Filtro por inclusion, no por estado exacto de la linea (pedido de Eli, 07-dic-2026:
+    // "si habian 3 unidades en stock, se vendieron 2... el filtro deberia ser, vendido y
+    // pendiente" + "cuando filtro vendido, me deberia arrojar la data de todo lo que se ha
+    // vendido hasta el momento"). Una linea Parcial (2 de 3 vendidas) ahora aparece en AMBOS
+    // filtros: en "Vendido" porque ya tiene algo vendido, y en "Pendiente" porque todavia le
+    // queda stock -- ya no son 2 categorias mutuamente excluyentes. El estado real de cada
+    // linea (Vendido total / Parcial / Pendiente) se sigue viendo en su columna "Estado".
+    if (primeraState.estado === 'Pendiente') rows = rows.filter(r=>r.estado!=='Vendido total');
+    else if (primeraState.estado === 'Vendido') rows = rows.filter(r=>r.estado!=='Pendiente');
+    else if (primeraState.estado !== 'all') rows = rows.filter(r=>r.estado===primeraState.estado);
     if (primeraState.search){
       const s = primeraState.search;
       rows = rows.filter(r => String(r.sap).toLowerCase().includes(s) ||
@@ -3233,7 +3255,7 @@
     PRIMERA_LAST_ROWS = rows;
     const shown = rows.slice(0,300);
     document.getElementById('primera-table-count').textContent =
-      `Mostrando ${shown.length.toLocaleString('en-US')} de ${rows.length.toLocaleString('en-US')} · Vendido: ${fmtUSD(rows.reduce((s,r)=>s+r.valorizadoVendido,0))} de ${fmtUSD(rows.reduce((s,r)=>s+r.valorizadoPrecioCampana,0))} (meta)`;
+      `Mostrando ${shown.length.toLocaleString('en-US')} de ${rows.length.toLocaleString('en-US')} · Vendido: ${fmtUSD(rows.reduce((s,r)=>s+r.valorizadoVendido,0))} de ${fmtUSD(rows.reduce((s,r)=>s+r.valorizadoPrecioCampana,0))} (meta) · Falta por vender: ${fmtUSD(rows.reduce((s,r)=>s+r.valorizadoRestante,0))}`;
     document.getElementById('primera-tbody').innerHTML = shown.map(r=>`
       <tr>
         <td>${r.sap}</td>
@@ -3257,6 +3279,7 @@
         <td class="num" style="text-align:right; ${r.diferenciaPrecioVenta>0?'color:var(--green);':(r.diferenciaPrecioVenta<0?'color:var(--red);':'')}">${r.diferenciaPrecioVenta!=null ? (r.diferenciaPrecioVenta>=0?'+':'')+fmtUSD2(r.diferenciaPrecioVenta) : '—'}</td>
         <td class="num" style="text-align:right;">${r.margenReal!=null ? r.margenReal.toFixed(1)+'%' : '—'}</td>
         <td class="num" style="text-align:right;">${fmtN(r.stockRestante)}</td>
+        <td class="num" style="text-align:right;">${fmtUSD(r.valorizadoRestante)}</td>
         <td class="num" style="text-align:right; font-weight:700;">${r.pctAvance}%</td>
         <td>${estadoBadge(r.estado)}</td>
         <td style="font-size:11px; color:var(--text-2);">${r.vendedores || '—'}</td>
@@ -3278,6 +3301,7 @@
       'Stock restante (estimado)': r.stockRestante,
       '% avance (vs precio campaña)': r.pctAvance/100, 'Estado': r.estado, 'Vendedor(es)': r.vendedores,
       'Nota': r.nota || '',
+      'Valorizado restante (estimado) USD': r.valorizadoRestante,
     }));
     const fecha = (PRIMERA.fechaCalculo||'').trim();
     let fname = 'Zapler_Primera_Campana' + (fecha?('_'+fecha):'') + '.xlsx';
@@ -3292,17 +3316,20 @@
       // H Antigüedad, I Stock congelado, J Costo Unitario, K Valorizado congelado, L MC,
       // M Precio Venta, N Dscto, O Precio Venta Final, P Valorizado a precio de campaña,
       // Q Cantidad vendida, R Valorizado vendido, S Precio Venta Real, T Diferencia,
-      // U Margen Real %, V Stock restante, W % avance.
+      // U Margen Real %, V Stock restante, W % avance, X Estado, Y Vendedor(es), Z Nota,
+      // AA Valorizado restante (agregada al final, 07-dic-2026, para no correr las letras
+      // de las formulas ya existentes).
       data.forEach((d,i)=>{
         const row = i+2;
         ws['K'+row] = {t:'n', f:`J${row}*I${row}`, v: d['Valorizado congelado (costo) USD']};
         ws['P'+row] = {t:'n', f:`O${row}*I${row}`, v: d['Valorizado a precio de campaña USD']};
         ws['W'+row] = {t:'n', f:`IFERROR(Q${row}/I${row},0)`, v: d['% avance (vs precio campaña)']};
+        ws['AA'+row] = {t:'n', f:`P${row}-R${row}`, v: d['Valorizado restante (estimado) USD']};
         if (d['Diferencia vs Precio Venta Final'] != null){
           ws['T'+row] = {t:'n', f:`S${row}-O${row}`, v: d['Diferencia vs Precio Venta Final']};
         }
       });
-      ws['!cols'] = [8,14,40,16,26,16,10,12,10,16,8,12,8,14,18,14,16,14,14,18,12,14,14,40,40].map(w=>({wch:w}));
+      ws['!cols'] = [8,14,40,16,26,16,10,12,10,16,8,12,8,14,18,14,16,14,14,18,12,14,14,40,40,16].map(w=>({wch:w}));
       const wb = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(wb, ws, 'Primera Campana');
       const wbout = XLSX.write(wb, {bookType:'xlsx', type:'array'});
